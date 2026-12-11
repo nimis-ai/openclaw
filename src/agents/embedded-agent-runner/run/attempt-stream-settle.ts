@@ -47,6 +47,7 @@ import { createAttemptModelRequestTransformer } from "../model-request-hook.js";
 import type { PromptCacheRequestObservation } from "../prompt-cache-request-observer.js";
 import { resolveCacheRetention } from "../prompt-cache-retention.js";
 import {
+  getPersistentReasoningState,
   type ProviderPromptState,
   readSettledTurnRequest,
   wrapStreamFnWithProviderPromptState,
@@ -577,11 +578,10 @@ export async function prepareEmbeddedAttemptTransport(input: {
       openclawThinkingExplicit: attempt.thinkingExplicit,
       ...(persistentReasoning
         ? {
-            persistentReasoning: (input.providerPromptState.state.persistentReasoning ??= {
-              started: Boolean(
-                attempt.replayCurrentTranscript || attempt.skipPreparedUserTurnMessage,
-              ),
-            }),
+            persistentReasoning: getPersistentReasoningState(
+              input.providerPromptState.state,
+              attempt,
+            ),
             transport: "sse" as const,
           }
         : {}),
