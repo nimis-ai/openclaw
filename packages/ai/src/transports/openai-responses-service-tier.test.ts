@@ -27,6 +27,7 @@ async function fixture(
     signal?: AbortSignal;
     native?: boolean;
     onRejected?: () => void;
+    persistentReasoning?: { started: boolean };
     wrapStream?: Parameters<typeof createResponsesStreamWithRecovery>[0]["wrapStream"];
   } = {},
 ) {
@@ -50,6 +51,7 @@ async function fixture(
   } satisfies Parameters<typeof createResponsesStreamWithRecovery>[0]["request"];
   const stream = await createResponsesStreamWithRecovery({
     client,
+    persistentReasoning: opts.persistentReasoning,
     model: opts.native === false ? { ...model, baseUrl: "https://proxy.example/v1" } : model,
     request,
     buildFullHistoryRequest: () => request,
@@ -80,6 +82,14 @@ function expectTiers(result: Awaited<ReturnType<typeof fixture>>, tiers: string[
   expect(result.bodies.map((body) => body.service_tier)).toEqual(tiers);
   expect(result.rejected).toEqual(tiers.slice(0, -1));
 }
+
+it("does not send another unchained Persistent request on a streamed tier rejection", async () => {
+  const result = await fixture(() => sse([created, failed()]), {
+    persistentReasoning: { started: false },
+  });
+  expect(result.bodies).toHaveLength(1);
+  expect(result.error).toMatchObject({ code: "persistent_response_chain_lost" });
+});
 
 it("recovers HTTP and streamed tier rejections without changing input", async () => {
   const result = await fixture((attempt) => {
